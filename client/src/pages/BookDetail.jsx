@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import axios from 'axios';
+import { useReadingList } from '../context/ReadingListContext';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 export default function BookDetail() {
   const { id } = useParams();
+  const { readingList, addBook, removeBook } = useReadingList();
   const [book, setBook] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -37,6 +39,8 @@ export default function BookDetail() {
       </div>
     );
   }
+
+  const isInList = readingList.some((item) => item.id === book.id);
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
@@ -75,6 +79,20 @@ export default function BookDetail() {
             <dd className="font-medium text-slate-900 mt-0.5">#{book.id}</dd>
           </div>
         </dl>
+
+        <div className="pt-4">
+          <button
+            type="button"
+            onClick={() => (isInList ? removeBook(book.id) : addBook(book))}
+            className={`w-full rounded-xl py-2.5 text-sm font-semibold transition ${
+              isInList
+                ? 'bg-rose-100 text-rose-800 hover:bg-rose-200'
+                : 'bg-slate-900 text-white hover:bg-slate-800'
+            }`}
+          >
+            {isInList ? 'Remove from Reading List' : 'Add to Reading List'}
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -1,14 +1,23 @@
 import { Link } from 'react-router-dom';
+import { useReadingList } from '../context/ReadingListContext';
 
 export default function BookCard({ book }) {
+  const { readingList, addBook, removeBook } = useReadingList();
   const isAvailable = book.availableCopies > 0;
+  const isInList = readingList.some((item) => item.id === book.id);
+
+  const handleToggleList = (e) => {
+    e.preventDefault();
+    if (isInList) {
+      removeBook(book.id);
+    } else {
+      addBook(book);
+    }
+  };
 
   return (
-    <Link
-      to={`/books/${book.id}`}
-      className="group flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-    >
-      <div>
+    <div className="group flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+      <Link to={`/books/${book.id}`} className="block">
         <div className="flex items-center justify-between gap-2 mb-3">
           <span className="inline-block rounded-md bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
             {book.genre?.name || 'General'}
@@ -30,14 +39,28 @@ export default function BookCard({ book }) {
           {book.title}
         </h3>
         <p className="mt-1 text-sm text-slate-600">by {book.author}</p>
-      </div>
+      </Link>
 
-      <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-        <span>ISBN: {book.isbn}</span>
-        <span className="font-medium text-slate-800 group-hover:underline">
-          View details →
-        </span>
+      <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+        <button
+          type="button"
+          onClick={handleToggleList}
+          className={`rounded-lg px-3 py-1.5 font-semibold transition ${
+            isInList
+              ? 'bg-rose-100 text-rose-800 hover:bg-rose-200'
+              : 'bg-slate-900 text-white hover:bg-slate-700'
+          }`}
+        >
+          {isInList ? 'Remove from List' : '+ Reading List'}
+        </button>
+
+        <Link
+          to={`/books/${book.id}`}
+          className="font-medium text-slate-700 hover:underline"
+        >
+          Details →
+        </Link>
       </div>
-    </Link>
+    </div>
   );
 }
