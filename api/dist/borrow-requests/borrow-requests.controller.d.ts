@@ -34,6 +34,9 @@ export declare class BorrowRequestsController {
         updatedAt: Date;
         notes: string | null;
         status: import("@prisma/client").$Enums.BorrowStatus;
+        dueDate: Date | null;
+        returnedAt: Date | null;
+        fineAmount: number;
         userId: number;
     }>;
     findAll(req: any, status?: BorrowStatus): Promise<({
@@ -61,6 +64,9 @@ export declare class BorrowRequestsController {
         updatedAt: Date;
         notes: string | null;
         status: import("@prisma/client").$Enums.BorrowStatus;
+        dueDate: Date | null;
+        returnedAt: Date | null;
+        fineAmount: number;
         userId: number;
     })[]>;
     updateStatus(id: number, dto: UpdateBorrowStatusDto): Promise<{
@@ -88,6 +94,9 @@ export declare class BorrowRequestsController {
         updatedAt: Date;
         notes: string | null;
         status: import("@prisma/client").$Enums.BorrowStatus;
+        dueDate: Date | null;
+        returnedAt: Date | null;
+        fineAmount: number;
         userId: number;
     }>;
 }

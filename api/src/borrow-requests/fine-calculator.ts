@@ -1,25 +1,11 @@
-export interface FineCalculationInput {
-  dueDate: Date;
-  returnDate: Date;
-  dailyRate?: number;
-  graceDays?: number;
-}
-
-export interface FineCalculationResult {
-  daysOverdue: number;
-  dailyRate: number;
-  totalFine: number;
-  isOverdue: boolean;
-}
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 
-export function calculateOverdueFine({
-  dueDate,
-  returnDate,
-  dailyRate = 1.0,
-  graceDays = 0,
-}: FineCalculationInput): FineCalculationResult {
+export function calculateFine(
+  dueDate: Date,
+  returnDate: Date,
+  ratePerDay = 1.0,
+): number {
   const dueUtc = Date.UTC(
     dueDate.getUTCFullYear(),
     dueDate.getUTCMonth(),
@@ -31,14 +17,6 @@ export function calculateOverdueFine({
     returnDate.getUTCDate(),
   );
 
-  const rawDaysLate = Math.floor((returnUtc - dueUtc) / MS_PER_DAY);
-  const daysOverdue = Math.max(0, rawDaysLate - graceDays);
-  const totalFine = Number((daysOverdue * dailyRate).toFixed(2));
-
-  return {
-    daysOverdue,
-    dailyRate,
-    totalFine,
-    isOverdue: daysOverdue > 0,
-  };
+  const daysOverdue = Math.max(0, Math.floor((returnUtc - dueUtc) / MS_PER_DAY));
+  return Number((daysOverdue * ratePerDay).toFixed(2));
 }

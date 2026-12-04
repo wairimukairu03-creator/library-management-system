@@ -13,6 +13,8 @@ exports.BorrowRequestsService = void 0;
 const common_1 = require("@nestjs/common");
 const client_1 = require("@prisma/client");
 const prisma_service_1 = require("../prisma/prisma.service");
+const fine_calculator_1 = require("./fine-calculator");
+const DEFAULT_LOAN_DAYS = 14;
 let BorrowRequestsService = class BorrowRequestsService {
     prisma;
     constructor(prisma) {
@@ -85,6 +87,8 @@ let BorrowRequestsService = class BorrowRequestsService {
                     throw new common_1.BadRequestException(`Insufficient copies available for "${item.book.title}"`);
                 }
             }
+            const dueDate = new Date();
+            dueDate.setDate(dueDate.getDate() + DEFAULT_LOAN_DAYS);
             return this.prisma.$transaction(async (tx) => {
                 for (const item of request.items) {
                     await tx.book.update({
@@ -94,7 +98,10 @@ let BorrowRequestsService = class BorrowRequestsService {
                 }
                 return tx.borrowRequest.update({
                     where: { id },
-                    data: { status: client_1.BorrowStatus.APPROVED },
+                    data: {
+                        status: client_1.BorrowStatus.APPROVED,
+                        dueDate: request.dueDate ?? dueDate,
+                    },
                     include: {
                         user: { select: { id: true, email: true, name: true } },
                         items: { include: { book: true } },
@@ -104,6 +111,9 @@ let BorrowRequestsService = class BorrowRequestsService {
         }
         if (dto.status === client_1.BorrowStatus.RETURNED &&
             request.status === client_1.BorrowStatus.APPROVED) {
+            const returnedAt = new Date();
+            const dueDate = request.dueDate ?? returnedAt;
+            const fineAmount = (0, fine_calculator_1.calculateFine)(dueDate, returnedAt);
             return this.prisma.$transaction(async (tx) => {
                 for (const item of request.items) {
                     await tx.book.update({
@@ -113,7 +123,11 @@ let BorrowRequestsService = class BorrowRequestsService {
                 }
                 return tx.borrowRequest.update({
                     where: { id },
-                    data: { status: client_1.BorrowStatus.RETURNED },
+                    data: {
+                        status: client_1.BorrowStatus.RETURNED,
+                        returnedAt,
+                        fineAmount,
+                    },
                     include: {
                         user: { select: { id: true, email: true, name: true } },
                         items: { include: { book: true } },

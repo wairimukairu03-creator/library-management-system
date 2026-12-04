@@ -33,10 +33,11 @@ describe('BorrowRequestsService', () => {
     service = module.get<BorrowRequestsService>(BorrowRequestsService);
   });
 
-  it('should decrement availableCopies when status changes from PENDING to APPROVED', async () => {
+  it('should decrement availableCopies and set dueDate when APPROVED', async () => {
     prisma.borrowRequest.findUnique.mockResolvedValue({
       id: 1,
       status: BorrowStatus.PENDING,
+      dueDate: null,
       items: [{ bookId: 10, quantity: 2, book: { title: 'Dune', availableCopies: 5 } }],
     });
     prisma.borrowRequest.update.mockResolvedValue({
@@ -50,18 +51,31 @@ describe('BorrowRequestsService', () => {
       where: { id: 10 },
       data: { availableCopies: { decrement: 2 } },
     });
+    expect(prisma.borrowRequest.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 1 },
+        data: expect.objectContaining({
+          status: BorrowStatus.APPROVED,
+          dueDate: expect.any(Date),
+        }),
+      }),
+    );
     expect(result.status).toBe(BorrowStatus.APPROVED);
   });
 
-  it('should increment availableCopies when status changes from APPROVED to RETURNED', async () => {
+  it('should increment availableCopies and persist fineAmount when RETURNED late', async () => {
+    const pastDueDate = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000); // 3 days ago
+
     prisma.borrowRequest.findUnique.mockResolvedValue({
       id: 1,
       status: BorrowStatus.APPROVED,
+      dueDate: pastDueDate,
       items: [{ bookId: 10, quantity: 2, book: { title: 'Dune', availableCopies: 3 } }],
     });
     prisma.borrowRequest.update.mockResolvedValue({
       id: 1,
       status: BorrowStatus.RETURNED,
+      fineAmount: 3,
     });
 
     const result = await service.updateStatus(1, { status: BorrowStatus.RETURNED });
@@ -70,7 +84,17 @@ describe('BorrowRequestsService', () => {
       where: { id: 10 },
       data: { availableCopies: { increment: 2 } },
     });
-    expect(result.status).toBe(BorrowStatus.RETURNED);
+    expect(prisma.borrowRequest.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 1 },
+        data: expect.objectContaining({
+          status: BorrowStatus.RETURNED,
+          returnedAt: expect.any(Date),
+          fineAmount: 3,
+        }),
+      }),
+    );
+    expect(result.fineAmount).toBe(3);
   });
 
   it('should update status to DECLINED without changing book copies', async () => {

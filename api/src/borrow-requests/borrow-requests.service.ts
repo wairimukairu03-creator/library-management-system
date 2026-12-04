@@ -9,13 +9,15 @@ import {
   CreateBorrowRequestDto,
   UpdateBorrowStatusDto,
 } from './dto/borrow-request.dto';
+import { calculateFine } from './fine-calculator';
+
+const DEFAULT_LOAN_DAYS = 14;
 
 @Injectable()
 export class BorrowRequestsService {
   constructor(private prisma: PrismaService) {}
 
   async create(userId: number, dto: CreateBorrowRequestDto) {
-    // Verify all requested books exist and have enough copies
     for (const item of dto.items) {
       const qty = item.quantity ?? 1;
       const book = await this.prisma.book.findUnique({
@@ -84,7 +86,7 @@ export class BorrowRequestsService {
       return request;
     }
 
-    // Transition -> APPROVED: verify availability and decrement availableCopies
+    // Transition -> APPROVED: decrement availableCopies and set dueDate (14 days)
     if (
       dto.status === BorrowStatus.APPROVED &&
       request.status === BorrowStatus.PENDING
@@ -97,6 +99,9 @@ export class BorrowRequestsService {
         }
       }
 
+      const dueDate = new Date();
+      dueDate.setDate(dueDate.getDate() + DEFAULT_LOAN_DAYS);
+
       return this.prisma.$transaction(async (tx) => {
         for (const item of request.items) {
           await tx.book.update({
@@ -107,7 +112,10 @@ export class BorrowRequestsService {
 
         return tx.borrowRequest.update({
           where: { id },
-          data: { status: BorrowStatus.APPROVED },
+          data: {
+            status: BorrowStatus.APPROVED,
+            dueDate: request.dueDate ?? dueDate,
+          },
           include: {
             user: { select: { id: true, email: true, name: true } },
             items: { include: { book: true } },
@@ -116,11 +124,15 @@ export class BorrowRequestsService {
       });
     }
 
-    // Transition -> RETURNED (from APPROVED): increment availableCopies back
+    // Transition -> RETURNED: increment availableCopies, calculate fine, and persist fineAmount
     if (
       dto.status === BorrowStatus.RETURNED &&
       request.status === BorrowStatus.APPROVED
     ) {
+      const returnedAt = new Date();
+      const dueDate = request.dueDate ?? returnedAt;
+      const fineAmount = calculateFine(dueDate, returnedAt);
+
       return this.prisma.$transaction(async (tx) => {
         for (const item of request.items) {
           await tx.book.update({
@@ -131,7 +143,11 @@ export class BorrowRequestsService {
 
         return tx.borrowRequest.update({
           where: { id },
-          data: { status: BorrowStatus.RETURNED },
+          data: {
+            status: BorrowStatus.RETURNED,
+            returnedAt,
+            fineAmount,
+          },
           include: {
             user: { select: { id: true, email: true, name: true } },
             items: { include: { book: true } },
