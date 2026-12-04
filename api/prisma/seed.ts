@@ -82,6 +82,25 @@ async function main() {
   }
 
   console.log('Seeded 2 users, 4 genres, and 16 books successfully.');
+
+
+  // 4. Seed Study Spaces
+  const spaces = [
+    { name: 'Quiet Study Room A', capacity: 2, description: 'Silent individual or pair study room' },
+    { name: 'Quiet Study Room B', capacity: 2, description: 'Silent study room with power outlets' },
+    { name: 'Group Collaboration Pod', capacity: 6, description: 'Equipped with whiteboard and display screen' },
+    { name: 'Research Computer Desk #4', capacity: 1, description: 'High-speed workstation for digital archives' },
+  ];
+
+  for (const s of spaces) {
+    await prisma.space.upsert({
+      where: { name: s.name },
+      update: {},
+      create: s,
+    });
+  }
+
+  console.log('Seeded 4 study spaces successfully.'); 
 }
 
 main()
@@ -92,3 +111,4 @@ main()
   .finally(async () => {
     await prisma.$disconnect();
   });
+
